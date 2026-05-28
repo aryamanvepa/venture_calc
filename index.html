@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Venture Corpus Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0f0e0c;
+    --paper: #f5f2ec;
+    --cream: #ede9e0;
+    --mid: #c8c2b4;
+    --muted: #8a8278;
+    --accent: #c84b2f;
+    --accent2: #2a6b4e;
+    --accent3: #d4961a;
+    --warn: #8b2020;
+    --border: #d0cbc0;
+    --card: #faf8f4;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04);
+  }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 2.5rem 3rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    background: var(--paper);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .logo span { color: var(--accent); font-style: italic; }
+  .header-sub {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .run-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 0.75rem 2rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    flex-shrink: 0;
+  }
+  .run-btn:hover { background: var(--accent); }
+  .run-btn:active { transform: scale(0.98); }
+  .run-btn:disabled { background: var(--mid); cursor: not-allowed; }
+
+  /* ── LAYOUT ── */
+  .shell {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    min-height: calc(100vh - 100px);
+  }
+
+  /* ── SIDEBAR ── */
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    overflow-y: auto;
+    background: var(--cream);
+  }
+  .section-label {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    margin-top: 1.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  .field { margin-bottom: 0.9rem; }
+  .field label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--ink); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+  }
+  .scenario-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 0.6rem 0.75rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .scenario-card.active { border-color: var(--ink); background: var(--paper); }
+  .scenario-card .sc-name {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .scenario-card .sc-desc { font-size: 9px; color: var(--muted); margin-top: 2px; }
+  .scenario-card .sc-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    position: absolute;
+    top: 8px; right: 8px;
+  }
+
+  .n-slider { margin-bottom: 0.9rem; }
+  .n-slider label { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .n-slider input[type=range] { width: 100%; accent-color: var(--ink); }
+
+  /* ── MAIN ── */
+  main {
+    padding: 2rem 2.5rem;
+    overflow-y: auto;
+  }
+
+  .state-idle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 60vh;
+    color: var(--muted);
+    text-align: center;
+    gap: 1rem;
+  }
+  .state-idle .big { font-family: 'Fraunces', serif; font-size: 3rem; font-weight: 300; color: var(--border); }
+
+  /* ── HEADLINE CARDS ── */
+  .headlines {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+  .hcard {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1rem 1.1rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hcard::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .hcard.red::before { background: var(--accent); }
+  .hcard.green::before { background: var(--accent2); }
+  .hcard.amber::before { background: var(--accent3); }
+  .hcard.neutral::before { background: var(--muted); }
+  .hcard-label { font-size: 9px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px; }
+  .hcard-value { font-family: 'Fraunces', serif; font-size: 1.6rem; font-weight: 300; line-height: 1; }
+  .hcard-sub { font-size: 9px; color: var(--muted); margin-top: 4px; }
+
+  /* ── CHART SECTIONS ── */
+  .chart-section { margin-bottom: 2.5rem; }
+  .chart-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .chart-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .chart-sub { font-size: 9px; color: var(--muted); }
+
+  .tab-row { display: flex; gap: 4px; margin-bottom: 1rem; }
+  .tab-btn {
+    padding: 4px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 0.75rem;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── LOADING ── */
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 60vh;
+    gap: 0.75rem;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 1.5px solid var(--border);
+    border-top-color: var(--ink);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── DIVIDER ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2rem 0;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Venture <span>Corpus</span> Simulator</div>
+    <div class="header-sub">Monte Carlo · Learning Curve · Bayesian Pivot</div>
+  </div>
+  <button class="run-btn" id="runBtn" onclick="runSimulation()">▶ Run Simulation</button>
+</header>
+
+<div class="shell">
+
+<!-- ── SIDEBAR ── -->
+<aside>
+
+  <div class="section-label">Corpus Assumptions</div>
+
+  <div class="field">
+    <label>Starting asset base (₹)</label>
+    <input type="number" id="assetBase" value="30000000" step="100000">
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label>Liquid fund (₹)</label>
+      <input type="number" id="liquidFund" value="5000000" step="100000">
+    </div>
+    <div class="field">
+      <label>Return on funds</label>
+      <input type="number" id="returnRate" value="12" step="0.5" min="0" max="50"> 
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label>Div yield (%)</label>
+      <input type="number" id="divYield" value="3" step="0.25" min="0">
+    </div>
+    <div class="field">
+      <label>Inflation (%)</label>
+      <input type="number" id="inflation" value="3" step="0.25" min="0">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label>Parental exp/mo (₹)</label>
+      <input type="number" id="parentalExp" value="200000" step="10000">
+    </div>
+    <div class="field">
+      <label>Child exp/mo (₹)</label>
+      <input type="number" id="childExp" value="200000" step="10000">
+    </div>
+  </div>
+
+  <div class="section-label">Venture Assumptions</div>
+
+  <div class="field-row">
+    <div class="field">
+      <label>Venture capital (₹)</label>
+      <input type="number" id="ventureCap" value="1000000" step="100000">
+    </div>
+    <div class="field">
+      <label>Base p(fail) yr1 (%)</label>
+      <input type="number" id="basePfail" value="82" step="1" min="10" max="99">
+    </div>
+  </div>
+
+  <div class="section-label">Scenario Selection</div>
+  <div class="scenario-grid" id="scenarioGrid">
+    <!-- Rendered by JS -->
+  </div>
+
+  <div class="section-label">Simulation Settings</div>
+  <div class="n-slider">
+    <label>Simulations <span id="nLabel">5,000</span></label>
+    <input type="range" id="nRuns" min="500" max="10000" step="500" value="5000" oninput="document.getElementById('nLabel').textContent=parseInt(this.value).toLocaleString()">
+  </div>
+  <div class="field">
+    <label>Horizon (years)</label>
+    <input type="number" id="years" value="15" min="5" max="25">
+  </div>
+
+</aside>
+
+<!-- ── MAIN ── -->
+<main id="main">
+
+  <div class="state-idle" id="idleState">
+    <div class="big">∿</div>
+    <div>Configure assumptions and run simulation</div>
+    <div style="font-size:10px;color:var(--mid);">Results update on each run — adjust and re-run freely</div>
+  </div>
+
+  <div class="hidden" id="loadingState">
+    <div class="loading"><div class="spinner"></div> Running Monte Carlo simulation…</div>
+  </div>
+
+  <div class="hidden" id="resultsState">
+
+    <!-- Headline cards -->
+    <div class="headlines" id="headlineCards"></div>
+
+    <hr class="divider">
+
+    <!-- Corpus + Venture combined section -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <span class="chart-title">Combined — Asset Base Paths</span>
+        <span class="chart-sub" id="corpusSubtitle"></span>
+      </div>
+      <div class="legend" id="combinedLegend"></div>
+      <div class="tab-row">
+        <button class="tab-btn on" onclick="swChart('corpus','p75',this)">P75 path</button>
+        <button class="tab-btn" onclick="swChart('corpus','pct_insolvent',this)">% insolvent</button>
+        <button class="tab-btn" onclick="swChart('corpus','final_dist',this)">Final distribution</button>
+      </div>
+      <div class="chart-wrap" style="height:300px;"><canvas id="corpusChart"></canvas></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Venture-only section -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <span class="chart-title">Venture Only — Cash Flow</span>
+        <span class="chart-sub" id="ventureSubtitle"></span>
+      </div>
+      <div class="legend" id="ventureLegend"></div>
+      <div class="tab-row">
+        <button class="tab-btn on" onclick="swChart('venture','mean_cf',this)">Mean CF</button>
+        <button class="tab-btn" onclick="swChart('venture','pfail',this)">p(fail) decay</button>
+        <button class="tab-btn" onclick="swChart('venture','pct_alive',this)">% alive</button>
+        <button class="tab-btn" onclick="swChart('venture','totals',this)">15Y totals</button>
+      </div>
+      <div class="chart-wrap" style="height:300px;"><canvas id="ventureChart"></canvas></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Solvency summary table -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <span class="chart-title">Solvency Summary</span>
+        <span class="chart-sub">Across all selected scenarios</span>
+      </div>
+      <div id="solvencyTable"></div>
+    </div>
+
+  </div>
+</main>
+</div>
+
+<script>
+// ─── SCENARIO DEFINITIONS ───
+const SCENARIO_DEFS = [
+  { key:'Bear',     label:'Bear',      alpha:0.08, mu0:0.5, muG:0.10, sigma:1.5, carry:0.40, color:'#c84b2f', desc:'Slow learner' },
+  { key:'MildBear', label:'Mild Bear', alpha:0.14, mu0:0.8, muG:0.15, sigma:1.4, carry:0.55, color:'#c8891a', desc:'Below avg' },
+  { key:'Base',     label:'Base',      alpha:0.20, mu0:1.0, muG:0.20, sigma:1.3, carry:0.65, color:'#8a8278', desc:'Average' },
+  { key:'MildBull', label:'Mild Bull', alpha:0.28, mu0:1.2, muG:0.28, sigma:1.2, carry:0.75, color:'#2a6b4e', desc:'Fast learner' },
+  { key:'Bull',     label:'Bull',      alpha:0.35, mu0:1.5, muG:0.38, sigma:1.1, carry:0.85, color:'#1a4a32', desc:'Exceptional' },
+];
+
+let activeScenarios = ['Bear','Base','Bull'];
+let corpusChartInst = null, ventureChartInst = null;
+let simData = null;
+let corpusView = 'p75', ventureView = 'mean_cf';
+
+// ─── RENDER SCENARIO SELECTOR ───
+function renderScenarioGrid() {
+  const grid = document.getElementById('scenarioGrid');
+  grid.innerHTML = SCENARIO_DEFS.map(s => `
+    <div class="scenario-card ${activeScenarios.includes(s.key)?'active':''}" onclick="toggleScenario('${s.key}',this)">
+      <div class="sc-dot" style="background:${s.color}"></div>
+      <div class="sc-name">${s.label}</div>
+      <div class="sc-desc">${s.desc}</div>
+    </div>
+  `).join('');
+}
+renderScenarioGrid();
+
+function toggleScenario(key, el) {
+  const idx = activeScenarios.indexOf(key);
+  if (idx > -1) {
+    if (activeScenarios.length > 1) { activeScenarios.splice(idx,1); el.classList.remove('active'); }
+  } else {
+    activeScenarios.push(key);
+    el.classList.add('active');
+  }
+}
+
+// ─── SIMULATION MATH (pure JS) ───
+function seededRand(seed) {
+  // Mulberry32
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+let rand = seededRand(42);
+
+function randNorm() {
+  let u = 0, v = 0;
+  while(u === 0) u = rand();
+  while(v === 0) v = rand();
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+}
+
+function lognormalSample(mu, sigma) {
+  return Math.exp(mu + sigma * randNorm());
+}
+
+function pFailAt(p0, alpha, exp, bf, bs) {
+  const wrights = p0 * Math.pow(Math.max(exp,1), -alpha);
+  const bayes   = bf / (bf + bs);
+  const w       = Math.min(exp / 4.0, 1.0);
+  return Math.max((1-w)*wrights + w*bayes, 0.05);
+}
+
+function muT(mu0, muG, exp) { return mu0 + muG * Math.log1p(exp); }
+
+function runScenario(sc, cfg) {
+  const { N, YEARS, assetBase, liquidFund, returnRate, divYield, inflation, parentalExp, childExp, ventureCap, p0 } = cfg;
+  rand = seededRand(42 + SCENARIO_DEFS.findIndex(d=>d.key===sc.key));
+
+  const assetBases  = new Array(YEARS).fill(0).map(()=>new Float64Array(N));
+  const ventureCFs  = new Array(YEARS).fill(0).map(()=>new Float64Array(N));
+  const pfailArr    = new Array(YEARS).fill(0).map(()=>new Float64Array(N).fill(-1));
+  const insolvYr    = new Int16Array(N).fill(-1);
+
+  for (let sim=0; sim<N; sim++) {
+    let ab       = assetBase;
+    let vState   = 'Alive';
+    let exp      = 0, pivots = 0;
+    let bf       = p0 * 10, bs = (1-p0) * 10;
+
+    for (let yr=0; yr<YEARS; yr++) {
+      // Corpus
+      const drawn   = -((parentalExp + childExp) * 12 * Math.pow(1+inflation/100, yr));
+      const invested = Math.max(ab - liquidFund, 0);
+      const returns  = invested > 0 ? invested * (returnRate/100) : 0;
+      const div      = ab > 0 ? ab * (divYield/100) : 0;
+      const corpNet  = drawn + returns + div;
+
+      // Venture
+      let vcf = 0;
+      if (vState === 'Alive') {
+        exp++;
+        const pf  = pFailAt(p0, sc.alpha, exp, bf, bs);
+        const pex = Math.min(0.02 + exp*0.008, 0.15);
+        pfailArr[yr][sim] = pf;
+        const r = rand();
+
+        if (r < pf) {
+          const pp = sc.carry * Math.pow(0.85, pivots) * Math.max(0, (12-(yr+1))/12);
+          if (rand() < pp && pivots < 3 && yr < 11) {
+            pivots++; exp *= sc.carry; bf *= sc.carry; bs *= sc.carry;
+          } else { vState = 'Dead'; }
+        } else if (r < pf + pex) {
+          vState = 'Exited';
+          vcf = ventureCap * lognormalSample(muT(sc.mu0, sc.muG, exp)+1.5, 1.0);
+        } else {
+          bs++;
+          vcf = ventureCap * lognormalSample(muT(sc.mu0, sc.muG, exp), Math.max(sc.sigma-0.04*exp, 0.5));
+        }
+      }
+
+      ab += corpNet + vcf;
+      assetBases[yr][sim] = ab;
+      ventureCFs[yr][sim] = vcf;
+      if (ab < 0 && insolvYr[sim] === -1) insolvYr[sim] = yr;
+    }
+  }
+  return { assetBases, ventureCFs, pfailArr, insolvYr };
+}
+
+function percentile(arr, p) {
+  const sorted = Float64Array.from(arr).sort();
+  const idx = Math.floor((p/100) * sorted.length);
+  return sorted[Math.min(idx, sorted.length-1)];
+}
+function mean(arr) { let s=0; for(let i=0;i<arr.length;i++) s+=arr[i]; return s/arr.length; }
+function median(arr) { return percentile(arr,50); }
+
+// ─── MAIN SIM RUNNER ───
+async function runSimulation() {
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = '⟳ Running…';
+
+  document.getElementById('idleState').classList.add('hidden');
+  document.getElementById('resultsState').classList.add('hidden');
+  document.getElementById('loadingState').classList.remove('hidden');
+
+  await new Promise(r=>setTimeout(r,50));
+
+  const cfg = {
+    N:           parseInt(document.getElementById('nRuns').value),
+    YEARS:       parseInt(document.getElementById('years').value),
+    assetBase:   parseFloat(document.getElementById('assetBase').value),
+    liquidFund:  parseFloat(document.getElementById('liquidFund').value),
+    returnRate:  parseFloat(document.getElementById('returnRate').value),
+    divYield:    parseFloat(document.getElementById('divYield').value),
+    inflation:   parseFloat(document.getElementById('inflation').value),
+    parentalExp: parseFloat(document.getElementById('parentalExp').value),
+    childExp:    parseFloat(document.getElementById('childExp').value),
+    ventureCap:  parseFloat(document.getElementById('ventureCap').value),
+    p0:          parseFloat(document.getElementById('basePfail').value)/100,
+  };
+
+  const selected = SCENARIO_DEFS.filter(s=>activeScenarios.includes(s.key));
+  simData = { cfg, selected, results:{} };
+
+  for (const sc of selected) {
+    simData.results[sc.key] = runScenario(sc, cfg);
+  }
+
+  renderResults(cfg, selected);
+
+  document.getElementById('loadingState').classList.add('hidden');
+  document.getElementById('resultsState').classList.remove('hidden');
+  btn.disabled = false; btn.textContent = '▶ Re-run';
+}
+
+// ─── RENDER RESULTS ───
+function renderResults(cfg, selected) {
+  const { N, YEARS } = cfg;
+  const startYr = new Date().getFullYear();
+  const years = Array.from({length:YEARS}, (_,i)=> startYr + i);
+
+  // Build legend
+  ['combinedLegend','ventureLegend'].forEach(id=>{
+    document.getElementById(id).innerHTML = selected.map(s=>
+      `<div class="legend-item"><div class="legend-dot" style="background:${s.color}"></div>${s.label}</div>`
+    ).join('');
+  });
+
+  // Headline cards
+  const first = simData.results[selected[0].key];
+  const last  = simData.results[selected[selected.length-1].key];
+  const firstFinal = last.assetBases[YEARS-1];
+  const firstIns   = last.insolvYr;
+
+  const solventPct = (Array.from(firstIns).filter(v=>v===-1).length / N * 100).toFixed(1);
+  const medFinal   = median(firstFinal) / 1e5;
+  const p90Final   = percentile(firstFinal,90) / 1e5;
+  const zeroPct    = (Array.from(last.ventureCFs[0]).filter(v=>v===0).length / N * 100).toFixed(1);
+
+  // Get insolvency year
+  const insPos = Array.from(firstIns).filter(v=>v>=0);
+  const medInsYr = insPos.length > 0 ? startYr + Math.round(percentile(new Float64Array(insPos),50)) : 'Never';
+
+  document.getElementById('headlineCards').innerHTML = `
+    <div class="hcard ${parseFloat(solventPct)<20?'red':parseFloat(solventPct)<40?'amber':'green'}">
+      <div class="hcard-label">Solvent at yr ${YEARS} (${selected[selected.length-1].label})</div>
+      <div class="hcard-value">${solventPct}%</div>
+      <div class="hcard-sub">of ${N.toLocaleString()} runs</div>
+    </div>
+    <div class="hcard neutral">
+      <div class="hcard-label">Median insolvency yr (${selected[selected.length-1].label})</div>
+      <div class="hcard-value">${medInsYr}</div>
+      <div class="hcard-sub">50th pctile insolvent run</div>
+    </div>
+    <div class="hcard ${medFinal>0?'green':'red'}">
+      <div class="hcard-label">Median final asset base</div>
+      <div class="hcard-value">${medFinal>0?'₹'+medFinal.toFixed(0)+'L':'-₹'+Math.abs(medFinal).toFixed(0)+'L'}</div>
+      <div class="hcard-sub">${selected[selected.length-1].label} scenario</div>
+    </div>
+    <div class="hcard amber">
+      <div class="hcard-label">P90 final asset base</div>
+      <div class="hcard-value">${p90Final>0?'₹'+p90Final.toFixed(0)+'L':'-₹'+Math.abs(p90Final).toFixed(0)+'L'}</div>
+      <div class="hcard-sub">top 10% of runs</div>
+    </div>
+    <div class="hcard neutral">
+      <div class="hcard-label">Venture zero-return runs</div>
+      <div class="hcard-value">${(Array.from(last.insolvYr).filter(v=>v===0).length/N*100 < 1 ? (Array.from(first.pfailArr[0]).filter(v=>v<0).length/N*100).toFixed(1) : zeroPct)}%</div>
+      <div class="hcard-sub">ventures with no CF ever</div>
+    </div>
+  `;
+
+  // Subtitles
+  document.getElementById('corpusSubtitle').textContent = `₹${(cfg.assetBase/1e7).toFixed(1)}Cr corpus · ${cfg.N.toLocaleString()} runs · ${YEARS}yr horizon`;
+  document.getElementById('ventureSubtitle').textContent = `₹${(cfg.ventureCap/1e5).toFixed(0)}L capital · p₀=${cfg.p0*100}% base failure`;
+
+  // Charts
+  drawCorpusChart(cfg, selected, years, 'p75');
+  drawVentureChart(cfg, selected, years, 'mean_cf');
+
+  // Solvency table
+  let tableHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:11px;">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">Scenario</th>
+          <th style="text-align:right;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">Solvent %</th>
+          <th style="text-align:right;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">Median Final</th>
+          <th style="text-align:right;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">P90 Final</th>
+          <th style="text-align:right;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">Venture Mean 15Y</th>
+          <th style="text-align:right;padding:8px 12px;color:var(--muted);font-weight:400;letter-spacing:0.08em;font-size:9px;text-transform:uppercase;">Med Insolv Yr</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+  selected.forEach(sc=>{
+    const r = simData.results[sc.key];
+    const fin = r.assetBases[YEARS-1];
+    const ins = r.insolvYr;
+    const sol = (Array.from(ins).filter(v=>v===-1).length/N*100).toFixed(1);
+    const med = (median(fin)/1e5).toFixed(0);
+    const p90 = (percentile(fin,90)/1e5).toFixed(0);
+    const insPos = Array.from(ins).filter(v=>v>=0);
+    const medIns = insPos.length>0 ? startYr+Math.round(percentile(new Float64Array(insPos),50)) : '—';
+    // venture mean total
+    let vTotal = new Float64Array(N);
+    for(let yr=0;yr<YEARS;yr++) for(let s=0;s<N;s++) vTotal[s]+=r.ventureCFs[yr][s];
+    const vMean = (mean(vTotal)/1e5).toFixed(0);
+
+    tableHTML += `
+      <tr style="border-bottom:1px solid var(--cream);">
+        <td style="padding:10px 12px;display:flex;align-items:center;gap:8px;">
+          <span style="width:8px;height:8px;border-radius:50%;background:${sc.color};display:inline-block;flex-shrink:0;"></span>${sc.label}
+        </td>
+        <td style="padding:10px 12px;text-align:right;color:${parseFloat(sol)<20?'var(--accent)':parseFloat(sol)>35?'var(--accent2)':'var(--ink)'};">${sol}%</td>
+        <td style="padding:10px 12px;text-align:right;color:${parseFloat(med)>=0?'var(--accent2)':'var(--accent)'};">₹${med}L</td>
+        <td style="padding:10px 12px;text-align:right;">₹${p90}L</td>
+        <td style="padding:10px 12px;text-align:right;">₹${vMean}L</td>
+        <td style="padding:10px 12px;text-align:right;">${medIns}</td>
+      </tr>
+    `;
+  });
+  tableHTML += '</tbody></table>';
+  document.getElementById('solvencyTable').innerHTML = tableHTML;
+
+  corpusView  = 'p75';
+  ventureView = 'mean_cf';
+}
+
+// ─── CHART DRAWERS ───
+const gc = 'rgba(0,0,0,0.06)';
+const tc = '#8a8278';
+
+function chartOpts(yLabel, pct=false, currency=false) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    animation:{ duration:400 },
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>{
+        const v = ctx.parsed.y;
+        if(pct) return `${ctx.dataset.label}: ${v.toFixed(1)}%`;
+        if(currency) return `${ctx.dataset.label}: ₹${Math.round(v).toLocaleString()}L`;
+        return `${ctx.dataset.label}: ${v.toFixed(1)}`;
+      }}}
+    },
+    scales:{
+      x:{grid:{color:gc},ticks:{color:tc,font:{size:10},autoSkip:true,maxTicksLimit:10}},
+      y:{grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>pct?v+'%':currency?'₹'+Math.round(v)+'L':v},
+         title:{display:true,text:yLabel,color:tc,font:{size:10}}}
+    }
+  };
+}
+
+function drawCorpusChart(cfg, selected, years, view) {
+  if(corpusChartInst) corpusChartInst.destroy();
+  const { N, YEARS } = cfg;
+  const ctx = document.getElementById('corpusChart').getContext('2d');
+  let datasets=[], opts;
+
+  if(view==='p75') {
+    datasets = [
+      ...selected.map(sc=>{
+        const r = simData.results[sc.key];
+        return {
+          label:sc.label,
+          data:years.map((_,yr)=>percentile(r.assetBases[yr],75)/1e5),
+          borderColor:sc.color, backgroundColor:'transparent',
+          borderWidth:2, pointRadius:2, tension:0.3,
+        };
+      }),
+      { label:'Zero', data:years.map(()=>0),
+        borderColor:'rgba(0,0,0,0.2)', borderWidth:1, borderDash:[5,4], pointRadius:0 }
+    ];
+    opts = chartOpts('P75 asset base (₹ Lakhs)',false,true);
+
+  } else if(view==='pct_insolvent') {
+    datasets = selected.map(sc=>{
+      const r = simData.results[sc.key];
+      return {
+        label:sc.label,
+        data:years.map((_,yr)=>(Array.from(r.assetBases[yr]).filter(v=>v<0).length/N*100)),
+        borderColor:sc.color, backgroundColor:sc.color+'18', fill:true,
+        borderWidth:2, pointRadius:2, tension:0.2,
+      };
+    });
+    opts = chartOpts('% of simulations insolvent (%)',true,false);
+
+  } else { // final_dist
+    const scNames = selected.map(s=>s.label);
+    const p10s = selected.map(sc=>percentile(simData.results[sc.key].assetBases[YEARS-1],10)/1e5);
+    const meds = selected.map(sc=>median(simData.results[sc.key].assetBases[YEARS-1])/1e5);
+    const p75s = selected.map(sc=>percentile(simData.results[sc.key].assetBases[YEARS-1],75)/1e5);
+    const p90s = selected.map(sc=>percentile(simData.results[sc.key].assetBases[YEARS-1],90)/1e5);
+    datasets=[
+      {label:'P10', data:p10s, backgroundColor:selected.map(s=>s.color+'44'), borderColor:selected.map(s=>s.color), borderWidth:1},
+      {label:'Median',data:meds, backgroundColor:selected.map(s=>s.color+'77'), borderColor:selected.map(s=>s.color), borderWidth:1},
+      {label:'P75', data:p75s, backgroundColor:selected.map(s=>s.color+'aa'), borderColor:selected.map(s=>s.color), borderWidth:1},
+      {label:'P90', data:p90s, backgroundColor:selected.map(s=>s.color), borderColor:selected.map(s=>s.color), borderWidth:1},
+    ];
+    corpusChartInst = new Chart(ctx,{type:'bar',data:{labels:scNames,datasets},options:chartOpts('Asset base at yr '+YEARS+' (₹L)',false,true)});
+    return;
+  }
+
+  corpusChartInst = new Chart(ctx,{type:'line',data:{labels:years,datasets},options:opts});
+}
+
+function drawVentureChart(cfg, selected, years, view) {
+  if(ventureChartInst) ventureChartInst.destroy();
+  const { N, YEARS } = cfg;
+  const ctx = document.getElementById('ventureChart').getContext('2d');
+  let datasets=[], opts;
+
+  if(view==='mean_cf') {
+    datasets = selected.map(sc=>{
+      const r = simData.results[sc.key];
+      return {
+        label:sc.label,
+        data:years.map((_,yr)=>mean(r.ventureCFs[yr])/1e5),
+        borderColor:sc.color, backgroundColor:'transparent',
+        borderWidth:2, pointRadius:2, tension:0.3,
+      };
+    });
+    opts = chartOpts('Mean annual venture CF (₹ Lakhs)',false,true);
+
+  } else if(view==='pfail') {
+    datasets = selected.map(sc=>{
+      const r = simData.results[sc.key];
+      return {
+        label:sc.label,
+        data:years.map((_,yr)=>{
+          const alive = Array.from(r.pfailArr[yr]).filter(v=>v>=0);
+          return alive.length>0 ? (alive.reduce((a,b)=>a+b,0)/alive.length*100) : null;
+        }),
+        borderColor:sc.color, backgroundColor:'transparent',
+        borderWidth:2, pointRadius:2, tension:0.3, spanGaps:true,
+      };
+    });
+    opts = chartOpts('p(fail) for survivors (%)',true,false);
+
+  } else if(view==='pct_alive') {
+    datasets = selected.map(sc=>{
+      const r = simData.results[sc.key];
+      return {
+        label:sc.label,
+        data:years.map((_,yr)=>Array.from(r.pfailArr[yr]).filter(v=>v>=0).length/N*100),
+        borderColor:sc.color, backgroundColor:sc.color+'18', fill:true,
+        borderWidth:2, pointRadius:2, tension:0.3,
+      };
+    });
+    opts = chartOpts('% of simulations venture still alive (%)',true,false);
+
+  } else { // totals
+    const scNames = selected.map(s=>s.label);
+    const meds=[], p90s=[], means_=[];
+    selected.forEach(sc=>{
+      let tot=new Float64Array(N);
+      for(let yr=0;yr<YEARS;yr++) for(let s=0;s<N;s++) tot[s]+=simData.results[sc.key].ventureCFs[yr][s];
+      meds.push(median(tot)/1e5);
+      p90s.push(percentile(tot,90)/1e5);
+      means_.push(mean(tot)/1e5);
+    });
+    datasets=[
+      {label:'Mean',   data:means_, backgroundColor:selected.map(s=>s.color+'66'),borderColor:selected.map(s=>s.color),borderWidth:1},
+      {label:'Median', data:meds,   backgroundColor:selected.map(s=>s.color+'33'),borderColor:selected.map(s=>s.color),borderWidth:1},
+      {label:'P90',    data:p90s,   backgroundColor:selected.map(s=>s.color),    borderColor:selected.map(s=>s.color),borderWidth:1},
+    ];
+    ventureChartInst = new Chart(ctx,{type:'bar',data:{labels:scNames,datasets},options:chartOpts('Total '+YEARS+'Y venture CF (₹L)',false,true)});
+    return;
+  }
+
+  ventureChartInst = new Chart(ctx,{type:'line',data:{labels:years,datasets},options:opts});
+}
+
+// ─── TAB SWITCHER ───
+function swChart(section, view, btn) {
+  const prefix = section==='corpus' ? 'corpus' : 'venture';
+  btn.closest('.tab-row').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+
+  if (!simData) return;
+  const { cfg } = simData;
+  const startYr = new Date().getFullYear();
+  const years   = Array.from({length:cfg.YEARS},(_,i)=>startYr+i);
+  const selected = SCENARIO_DEFS.filter(s=>activeScenarios.includes(s.key));
+
+  if(section==='corpus') { corpusView=view; drawCorpusChart(cfg,selected,years,view); }
+  else                   { ventureView=view; drawVentureChart(cfg,selected,years,view); }
+}
+</script>
+</body>
+</html>
